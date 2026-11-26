@@ -163,6 +163,7 @@ in
           config,
           osConfig,
           pkgs,
+          lib,
           ...
         }:
         let
@@ -191,12 +192,45 @@ in
             ${builtins.readFile ./obsidian-calendar.py}
           '';
 
+          # "Create or edit calendar task" dialog, see ./obsidian-plugin/main.js
+          pluginConfig = pkgs.writeText "calendar-task-config.json" (
+            builtins.toJSON {
+              calendars = map (c: { inherit (c) id name; }) calendars;
+              inherit (settings)
+                default_duration_minutes
+                default_reminders_timed
+                default_reminders_allday
+                ;
+            }
+          );
+
+          # the plugin never calls saveData(), so a read-only folder is fine
+          plugin = pkgs.runCommand "obsidian-calendar-task" { } ''
+            mkdir $out
+            cp ${./obsidian-plugin}/{main.js,manifest.json,styles.css} $out/
+            cp ${pluginConfig} $out/config.json
+          '';
+
           wrapper = pkgs.writeShellScriptBin "obsidian-calendar" ''
             exec ${lib.getExe script} ${configFile} "$@"
           '';
         in
         {
           home.packages = [ wrapper ];
+
+          # The plugin folder is a symlink to the store; rclone skips symlinks,
+          # so gsync does not carry the plugin to other devices.
+          home.activation.obsidianCalendarTask = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+            if [ -d ${lib.escapeShellArg "${settings.vault}/.obsidian"} ]; then
+              dir=${lib.escapeShellArg "${settings.vault}/.obsidian/plugins/calendar-task"}
+              # replace a real folder left by an earlier install
+              if [ -d "$dir" ] && [ ! -L "$dir" ]; then
+                run rm -rf "$dir"
+              fi
+              run mkdir -p "$(dirname "$dir")"
+              run ln -sfn ${plugin} "$dir"
+            fi
+          '';
 
           systemd.user.services.obsidian-calendar = {
             Unit = {

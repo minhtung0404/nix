@@ -57,7 +57,7 @@
               "//var/lib/lockdown/**"
               "//run/ssh-unix-local/**"
             ]
-            ++ lib.optional pkgs.stdenv.isDarwin "Read(~/Library/**)";
+            ++ lib.optional pkgs.stdenv.hostPlatform.isDarwin "Read(~/Library/**)";
           sandbox = {
             enabled = true;
             autoAllowBashIfSandboxed = true;

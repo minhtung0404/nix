@@ -4,18 +4,25 @@
 The vault is the only source of truth: every run makes each calendar on the
 server hold exactly the events found in the vault (PUT new/changed, DELETE gone).
 
-Task syntax (Tasks plugin + Dataview inline fields):
+Task syntax (Tasks plugin, plus icons for time, location and reminders):
 
-    - [ ] Dentist 📅 2026-11-20 [time:: 14:00-15:00] [remind:: 30m, 1d] [where:: Évry]
-    - [ ] Gym ⏳ 2026-11-17 [time:: 18:00] 🔁 every week on Monday, Thursday
-    - [ ] Submit report 📅 2026-11-22 #🎓/PhD
+    - [ ] Dentist 🕒 14:00-15:00 📍 Évry 🔔 30m, 1d 📅 2026-11-20
+    - [ ] Gym 🕒 18:00 🔁 every week on Monday, Thursday ⏳ 2026-11-17
+    - [ ] Exam duty (cal:: ta) 📅 2026-11-22
+
+  The icons go after the description and before the Tasks emojis: Tasks only
+  reads its own emojis at the end of the line. A 📍 location runs until the
+  next icon, #tag or the end of the line. The calendar-task plugin
+  (./obsidian-plugin) writes lines in this form. The older Dataview inline
+  fields ([time:: 14:00], (where:: Évry), [location:: …], [remind:: …]) are
+  still read; they win over an icon on the same line.
 
   date      ⏳ scheduled, else 📅 due (tasks with neither are ignored)
-  time      HH:MM or HH:MM-HH:MM (no time = all-day event)
-  remind    durations before the start (10m, 1h, 1h30m, 2d, 0), or "none";
+  🕒 time   HH:MM or HH:MM-HH:MM (no time = all-day event)
+  🔔 remind durations before the start (10m, 1h, 1h30m, 2d, 0), or "none";
             on all-day events they count back from `allday_reminder_time`
-  where     location
-  cal       force a calendar by id, e.g. [cal:: ta]
+  📍 where  location
+  cal       force a calendar by id: (cal:: ta)
   🔁        Tasks recurrence ("every 2 weeks", "every weekday", ...); "when done" is not exported as a series
   [ ] / [/] exported; [x] done and [-] cancelled are not
 
@@ -39,7 +46,8 @@ from datetime import date, datetime, timedelta, timezone
 # ---------------------------------------------------------------- parsing
 
 TASK_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+\[(.)\]\s+(.*)$")
-INLINE_FIELD_RE = re.compile(r"[\[(]([A-Za-z][\w-]*)::\s*([^\])]*)[\])]")
+# [key:: value] or (key:: value); the closing bracket must match the opening one
+INLINE_FIELD_RE = re.compile(r"\[([A-Za-z][\w-]*)::\s*([^\]]*)\]|\(([A-Za-z][\w-]*)::\s*([^)]*)\)")
 DATE_RE = r"(\d{4}-\d{2}-\d{2})"
 EMOJI_DATE = {
     "due": re.compile("(?:📅|📆|🗓️?)\\s*" + DATE_RE),
@@ -48,8 +56,14 @@ EMOJI_DATE = {
 }
 # every Tasks-plugin signifier, used to strip metadata from the summary
 SIGNIFIERS = "📅📆🗓⏳⌛🛫✅❌➕🔁🆔⛔🏁⏫🔼🔽⏬🔺"
-RECUR_RE = re.compile("🔁\\s*([^" + SIGNIFIERS + r"\[(#]*)")
+# our own icons: not Tasks fields, so they sit before the Tasks emojis
+ICONS = {"time": "🕒", "where": "📍", "remind": "🔔"}
+STOP = SIGNIFIERS + "".join(ICONS.values())
+RECUR_RE = re.compile("🔁\\s*([^" + STOP + r"\[(#^]*)")
+# matched on the text with inline fields removed, so a location may hold ( or [
+ICON_RE = {k: re.compile(i + "\uFE0F?\\s*([^" + STOP + "#^]*)") for k, i in ICONS.items()}
 ID_RE = re.compile(r"🆔\s*([\w-]+)")
+BLOCK_ID_RE = re.compile(r"\s\^[\w-]+\s*$")
 STRIP_RE = re.compile(
     "(?:[" + SIGNIFIERS + "]️?)\\s*(?:" + DATE_RE + "|[\\w,-]+)?"
 )
@@ -135,7 +149,10 @@ class Event:
 
 
 def clean_summary(text):
+    text = BLOCK_ID_RE.sub("", text)
     text = INLINE_FIELD_RE.sub("", text)
+    for r in ICON_RE.values():
+        text = r.sub("", text)
     text = RECUR_RE.sub("", text)
     text = STRIP_RE.sub("", text)
     text = TAG_RE.sub("", text)
@@ -275,7 +292,13 @@ def parse_task(cfg, rel, lineno, text, note_tags, cutoff, log):
         warn(f"bad date {d[1]}")
         return None
 
-    fields = {k.lower(): v.strip() for k, v in INLINE_FIELD_RE.findall(text)}
+    fields = {(m[1] or m[3]).lower(): (m[2] if m[1] else m[4]).strip()
+              for m in INLINE_FIELD_RE.finditer(text)}
+    plain = INLINE_FIELD_RE.sub(" ", text)
+    for k, r in ICON_RE.items():
+        m = r.search(plain)
+        if m and k not in fields and not (k == "where" and "location" in fields):
+            fields[k] = m[1].strip()
     rec = RECUR_RE.search(text)
     rrule = None
     if rec and rec[1].strip():

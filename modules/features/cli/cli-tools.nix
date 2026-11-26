@@ -26,6 +26,7 @@
     rebuild
     devTools
     claudeCode
+    opencode
     secretTools
     fonts
     vscode

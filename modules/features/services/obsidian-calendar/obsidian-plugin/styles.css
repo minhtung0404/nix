@@ -1,0 +1,19 @@
+.calendar-task-modal .calendar-task-wide .setting-item-control input {
+  width: 100%;
+}
+
+.calendar-task-modal .calendar-task-row .setting-item-control {
+  gap: 8px;
+}
+
+.calendar-task-modal .calendar-task-preview {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+  font-family: var(--font-monospace);
+  font-size: var(--font-smaller);
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: text;
+}

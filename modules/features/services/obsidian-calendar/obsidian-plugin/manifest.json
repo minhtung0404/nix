@@ -1,0 +1,9 @@
+{
+  "id": "calendar-task",
+  "name": "Calendar Task",
+  "version": "1.0.0",
+  "minAppVersion": "1.4.0",
+  "description": "Create or edit Tasks-plugin tasks with time, location, reminders and calendar (exported by obsidian-calendar).",
+  "author": "Minh Tung NGUYEN",
+  "isDesktopOnly": false
+}
