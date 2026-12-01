@@ -153,7 +153,7 @@ in
             };
           constructFiles.generatedConfig = {
             relPath = "${config.binName}-config.kdl";
-            content = wlib.toKdl (_: {
+            content = wlib.generators.toKdl (_: {
               lvl = 0;
               indent = "  ";
               version = 2;

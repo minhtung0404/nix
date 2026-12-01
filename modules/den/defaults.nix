@@ -2,7 +2,13 @@
 {
   # host-only: a { host } function in den.default.includes would also run once
   # per user of the host
-  den.schema.host.includes = [ den.batteries.hostname ];
+  # mutual-provider: users' provides.to-hosts (sops secrets, system services)
+  # reach the host explicitly instead of via den's transition default
+  # (https://github.com/denful/den/issues/694)
+  den.schema.host.includes = [
+    den.batteries.hostname
+    den.batteries.mutual-provider
+  ];
 
   den.default = {
     includes = [ den.batteries.define-user ];
